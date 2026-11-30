@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+
+# Datos y modelos: pesan cientos de MB y se regeneran
+data/
+*.zip
+modelos/
+*.keras
+*.h5
+*.bundle
+
+# Sistema
+.DS_Store
