@@ -125,19 +125,55 @@ git merge --no-ff feat/augmentacion-datos \
   -m "feat(train): integrar augmentacion de datos"
 ```
 
-Las tres ramas tocan la firma de `cnn_simple()` y el bloque de `argparse`, así
-que al mergear la segunda puede aparecer un conflicto de una línea. Se resuelve
-dejando **ambos** cambios:
+### Conflictos esperados
+
+Las tres ramas tocan las mismas cuatro zonas, así que al mergear la segunda
+aparece un conflicto de una línea en cada una. **Siempre se dejan ambos
+cambios**:
 
 ```python
-def cnn_simple(augment: bool = False, dropout: float = 0.0) -> keras.Model:
-```
+# 1. Firma de la función
+def cnn_simple(
+    augment: bool = False, dropout: float = 0.0
+) -> keras.Model:
 
-```python
+# 2. Argumentos de la linea de comandos
+parser.add_argument("--augment", action="store_true")
+parser.add_argument("--dropout", type=float, default=0.0)
+
+# 3. Selección del modelo
 modelo = cnn_simple(args.augment, args.dropout)
+
+# 4. Fila de resultados
+"augment": args.augment,
+"dropout": args.dropout,
 ```
 
-Luego `git add entrenar.py` y `git merge --continue`.
+Luego `git add entrenar.py` y `git merge --continue`. La tercera rama repite el
+mismo patrón con `--arquitectura`:
+
+```python
+parser.add_argument(
+    "--arquitectura", choices=["cnn", "mobilenet"], default="cnn"
+)
+
+if args.arquitectura == "mobilenet":
+    modelo = mobilenet()
+else:
+    modelo = cnn_simple(args.augment, args.dropout)
+
+"arquitectura": args.arquitectura,
+```
+
+Nota: la rama de MobileNetV2 no aplica dropout ni augmentación (cada
+experimento se corre en su propia rama). Si quieren combinarlos, ese es un
+commit `fix` perfecto:
+
+```bash
+git switch -c fix/mobilenet-con-regularizacion
+# pasar augment y dropout a mobilenet()
+git commit -m "fix(model): aplicar augmentacion y dropout tambien en MobileNetV2"
+```
 
 ## Entregable (semana 3)
 
