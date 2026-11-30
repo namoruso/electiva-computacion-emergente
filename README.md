@@ -78,7 +78,7 @@ feat(model): usar MobileNetV2 preentrenada (transfer learning)
 
 ## Cómo aporta cada compañera
 
-El repo se comparte con `equipo.bundle` (un solo archivo de 12 KB con todas
+El repo se comparte con `equipo.bundle` (un solo archivo de pocos KB con todas
 las ramas) o por el remoto de GitHub. Pasos:
 
 ```bash
