@@ -78,15 +78,19 @@ feat(model): usar MobileNetV2 preentrenada (transfer learning)
 
 ## Cómo aporta cada compañera
 
-El repo se comparte con `equipo.bundle` (un solo archivo con todas las ramas)
-o por el remoto de GitHub. Pasos:
+El repo se comparte con `equipo.bundle` (un solo archivo de 12 KB con todas
+las ramas) o por el remoto de GitHub. Pasos:
 
 ```bash
 # 1. Obtener el repositorio
+#    Opcion A: desde el archivo que les pasan (no depende de GitHub)
 git clone equipo.bundle electiva
 cd electiva
-#    ...o desde GitHub:
+git remote set-url origin https://github.com/namoruso/electiva-computacion-emergente.git
+
+#    Opcion B: desde GitHub, si las ramas ya estan publicadas
 # git clone https://github.com/namoruso/electiva-computacion-emergente.git
+# cd electiva
 
 # 2. Entrar a SU rama
 git switch feat/augmentacion-datos
