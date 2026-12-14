@@ -23,7 +23,7 @@ import numpy as np
 from keras import layers
 from tensorflow import data as tf_data
 
-from emociones import EMOCIONES, IMAGE_SIZE, NUM_CLASES
+from emociones import CLASES_MODELO, EMOCIONES, IMAGE_SIZE, NUM_CLASES
 
 BATCH_SIZE = 64
 
@@ -72,7 +72,7 @@ def augmentar(imagen, etiqueta):
 def pesos_por_clase(train_dir: pathlib.Path) -> dict[int, float]:
     """Inverse-frequency weights so rare classes (disgust) are not ignored."""
     counts = []
-    for emo in EMOCIONES:
+    for emo in CLASES_MODELO:
         n = len(list((train_dir / emo).glob("*")))
         counts.append(max(n, 1))
     counts_arr = np.asarray(counts, dtype=np.float64)
@@ -82,10 +82,51 @@ def pesos_por_clase(train_dir: pathlib.Path) -> dict[int, float]:
     return {i: float(w) for i, w in enumerate(pesos)}
 
 
+def evaluar_por_clase(modelo: keras.Model, ds) -> tuple[np.ndarray, np.ndarray]:
+    """Real labels and predictions over a whole dataset (for per-class metrics)."""
+    y_true = np.concatenate([np.asarray(y) for _, y in ds]).astype(int)
+    y_pred = np.argmax(modelo.predict(ds, verbose=0), axis=1).astype(int)
+    return y_true, y_pred
+
+
+def reporte_por_clase(
+    y_true: np.ndarray, y_pred: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Recall per class plus the confusion matrix (rows real, columns predicted)."""
+    n = len(CLASES_MODELO)
+    matriz = np.zeros((n, n), dtype=int)
+    for real, predicho in zip(y_true, y_pred):
+        matriz[real, predicho] += 1
+    soporte = matriz.sum(axis=1)
+    recall = np.divide(np.diag(matriz), soporte, out=np.zeros(n), where=soporte > 0)
+    return recall, matriz
+
+
+def imprimir_reporte(recall: np.ndarray, matriz: np.ndarray) -> None:
+    """Accuracy overall is not enough with an imbalanced dataset: show recall."""
+    print("\nRecall por clase (test):")
+    for i, clase in enumerate(CLASES_MODELO):
+        print(f"  {clase:9s} {recall[i]:6.1%}  ({int(matriz[i].sum())} imágenes)")
+    print(f"  recall mínimo: {recall.min():.1%}")
+    print("\nMatriz de confusión (filas = real, columnas = predicho):")
+    print("            " + " ".join(f"{c:>9s}" for c in CLASES_MODELO))
+    for i, clase in enumerate(CLASES_MODELO):
+        print(f"  {clase:9s} " + " ".join(f"{v:9d}" for v in matriz[i]))
+
+
 def registrar_resultado(fila: dict, ruta: pathlib.Path) -> None:
+    columnas = list(fila)
+    if ruta.exists():
+        with ruta.open(newline="") as f:
+            cabecera = next(csv.reader(f), [])
+        if cabecera != columnas:
+            # Formato viejo (modelo de 7 clases): se aparta para no corromperlo.
+            respaldo = ruta.with_name("resultados_7clases.csv")
+            ruta.replace(respaldo)
+            print(f"resultados.csv tenía otro formato; quedó como {respaldo.name}.")
     nuevo = not ruta.exists()
     with ruta.open("a", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(fila))
+        writer = csv.DictWriter(f, fieldnames=columnas)
         if nuevo:
             writer.writeheader()
         writer.writerow(fila)
@@ -98,7 +139,7 @@ def exigir_dataset(data_dir: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
         print(
             "No se encontró el dataset FER-2013.\n"
             "Corre: ./descargar_dataset.sh\n"
-            f"Emociones esperadas: {', '.join(EMOCIONES)}",
+            f"Clases que se van a entrenar: {', '.join(CLASES_MODELO)}",
             file=sys.stderr,
         )
         raise SystemExit(1)
@@ -119,7 +160,7 @@ def main() -> None:
         train_dir,
         labels="inferred",
         label_mode="int",
-        class_names=EMOCIONES,
+        class_names=CLASES_MODELO,
         color_mode="grayscale",
         image_size=IMAGE_SIZE,
         batch_size=BATCH_SIZE,
@@ -130,7 +171,7 @@ def main() -> None:
         test_dir,
         labels="inferred",
         label_mode="int",
-        class_names=EMOCIONES,
+        class_names=CLASES_MODELO,
         color_mode="grayscale",
         image_size=IMAGE_SIZE,
         batch_size=BATCH_SIZE,
@@ -144,7 +185,7 @@ def main() -> None:
     val_ds = val_ds.prefetch(tf_data.AUTOTUNE)
 
     class_weight = pesos_por_clase(train_dir)
-    print("class_weight:", {EMOCIONES[i]: round(w, 2) for i, w in class_weight.items()})
+    print("class_weight:", {CLASES_MODELO[i]: round(w, 2) for i, w in class_weight.items()})
 
     args.salida.mkdir(parents=True, exist_ok=True)
     ruta_modelo = args.salida / "cnn_emociones.keras"
@@ -152,7 +193,7 @@ def main() -> None:
     modelo = cnn_emociones()
     modelo.compile(
         optimizer=keras.optimizers.Adam(1e-3),
-        loss=keras.losses.SparseCategoricalCrossentropy(),
+        loss=keras.losses.SparseCategoricalCrossentropy(label_smoothing=0.1),
         metrics=[keras.metrics.SparseCategoricalAccuracy(name="accuracy")],
     )
 
@@ -192,16 +233,30 @@ def main() -> None:
     best_acc = max(historia.history["val_accuracy"])
     best_epoch = int(np.argmax(historia.history["val_accuracy"])) + 1
     best_loss = historia.history["val_loss"][best_epoch - 1]
+
+    y_true, y_pred = evaluar_por_clase(modelo, val_ds)
+    recall, matriz = reporte_por_clase(y_true, y_pred)
+    imprimir_reporte(recall, matriz)
+
     fila = {
         "arquitectura": "cnn_bn_aug",
+        "clases": len(CLASES_MODELO),
         "epochs": best_epoch,
         "val_loss": round(float(best_loss), 4),
         "val_accuracy": round(float(best_acc), 4),
+        "recall_min": round(float(recall.min()), 4),
+        "recall_por_clase": ";".join(
+            f"{c}={r:.2f}" for c, r in zip(CLASES_MODELO, recall)
+        ),
     }
     registrar_resultado(fila, pathlib.Path("resultados.csv"))
     print(
         f"Mejor val_accuracy={best_acc:.4f} en epoch {best_epoch}. "
         f"Modelo guardado en {ruta_modelo}"
+    )
+    print(
+        "Ojo: val_accuracy alto con recall bajo en alguna clase significa que el "
+        "modelo la está ignorando."
     )
 
 

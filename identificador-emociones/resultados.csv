@@ -1,3 +1,3 @@
-arquitectura,epochs,val_loss,val_accuracy
-cnn,15,2.2913,0.5364
-cnn_bn_aug,39,1.0859,0.594
+arquitectura,clases,epochs,val_loss,val_accuracy,recall_min,recall_por_clase
+cnn_bn_aug,5,2,1.3745,0.4526,0.1099,angry=0.21;happy=0.79;neutral=0.54;sad=0.11;surprise=0.41
+cnn_bn_aug,5,33,0.9536,0.7109,0.5565,angry=0.63;happy=0.79;neutral=0.71;sad=0.56;surprise=0.87
