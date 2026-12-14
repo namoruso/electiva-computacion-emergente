@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+
+# Dataset (large / regenerable — use descargar_dataset.sh)
+data/
+
+# Weights: ship the demo checkpoint; ignore other local runs
+modelos/*
+!modelos/cnn_emociones.keras
+*.h5
+
+# System
+.DS_Store

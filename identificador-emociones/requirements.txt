@@ -1,0 +1,5 @@
+tensorflow>=2.16
+# OpenCV 5 removed CascadeClassifier (Haar); keep 4.x for webcam face detection.
+opencv-python>=4.8,<5
+pillow>=10.0
+numpy>=1.24
