@@ -1,4 +1,8 @@
-tensorflow>=2.16
+# Requiere Python >= 3.11: keras 3.11+ no soporta 3.9 (el python3 de macOS).
+# El checkpoint de modelos/cnn_emociones.keras se guardó con keras 3.16; con
+# keras 3.10 falla al cargar ("GlorotUniform ... 'input_axes'").
+tensorflow>=2.22
+keras>=3.16
 # OpenCV 5 removed CascadeClassifier (Haar); keep 4.x for webcam face detection.
 opencv-python>=4.8,<5
 pillow>=10.0
