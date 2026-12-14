@@ -15,7 +15,7 @@ import cv2
 import keras
 import numpy as np
 
-from emociones import EMOCIONES, ETIQUETAS_ES, IMAGE_SIZE
+from emociones import CLASES_MODELO, ETIQUETAS_ES, IMAGE_SIZE
 
 
 def elegir_modelo(explicit: pathlib.Path | None) -> pathlib.Path:
@@ -66,7 +66,7 @@ def main() -> None:
         roi = mayor_cara(gray)
         probs = modelo.predict(preprocess_cara(roi), verbose=0)[0]
         idx = int(np.argmax(probs))
-        emocion = EMOCIONES[idx]
+        emocion = CLASES_MODELO[idx]
         print(
             f"{path.name}: {ETIQUETAS_ES[emocion]} ({emocion}) "
             f"{100 * float(probs[idx]):.1f}%"
